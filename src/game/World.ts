@@ -36,7 +36,9 @@ export class World {
   private beam: Mesh
   private moored = MOORED.map(m => ({ ...m, mesh: model(moored(m.look, m.colour)) }))
   private flock: { mesh: Group; x: number; z: number; r: number; a: number }[] = []
-  constructor(land: Land, sea: Sea, christmas: boolean) {
+  /** The yard at the sorting office: cardboard for most of the year, and then presents and a tree. */
+  private yard = model(stacks(false)); private festive = model(stacks(true)).add(fir(208, 258))
+  constructor(land: Land, sea: Sea) {
     const { kit } = this, ground = new Ground(land, FLATS, PATHS)
     this.water = new Water(land); this.foam = new Foam(sea.wakes); this.buoys = new Buoys(land.posts); this.beam = beam(LAMP)
     HOUSES.forEach(([x, z, y, ry]) => house(kit, x, z, y, ry))
@@ -48,12 +50,11 @@ export class World {
     scatter(kit, land, ground, 1500, (x, z) => !keep.some(k => Math.hypot(k.x - x, k.z - z) < k.r) && !PATHS.some(line => line.some((b, i) => i && near({ x, z }, line[i - 1], b) < 2.6)) && !JETTIES.some(j => far(j, { x, z }) < 5))
     for (let i = 0; i < 16; i++) { const m = model(sheepAt()), x = 100 + (i * 37 % 26), z = 58 + (i * 23 % 17); m.position.set(x, ground.height(x, z), z); m.rotation.y = i * 2.1; this.flock.push({ mesh: m, x, z, r: 0.6 + i % 3 * 0.5, a: i }) }
     this.moored.forEach(m => m.mesh.position.set(m.x, 0, m.z))
-    this.root.add(this.water.root, this.foam.mesh, ...ground.meshes(), kit.root(), this.buoys.root, this.flags.root, this.gulls.mesh, this.gulls.shadows, this.beam, ...this.moored.map(m => m.mesh), ...this.flock.map(f => f.mesh))
-    if (christmas) this.root.add(fir(208, 258))
+    this.root.add(this.water.root, this.foam.mesh, ...ground.meshes(), kit.root(), this.buoys.root, this.flags.root, this.gulls.mesh, this.gulls.shadows, this.beam, this.yard, this.festive, ...this.moored.map(m => m.mesh), ...this.flock.map(f => f.mesh))
     void document.fonts.load('italic 900 100px Barlow').then(() => this.root.add(...NAMES.map(([text, w, x, z]) => words(text, '#ffffff', w, x, z, { opacity: 0.5 })), words('SORTING OFFICE', '#fff6e4', 11, 208, 271.2, { y: 8.2 })))
   }
   mood(m: Mood, christmas: boolean) {
-    snow.value = christmas ? 1 : 0
+    snow.value = christmas ? 1 : 0; this.yard.visible = !christmas; this.festive.visible = christmas
     this.water.mood(m.deep, m.shallow, m.glint, m.foam, m.shade); this.foam.mood(m.foam); this.kit.mood(m.leaves, m.glow); this.buoys.mood(m.glow); this.beam.visible = m.glow > 0.5
   }
   update(dt: number, sea: Sea) {
@@ -67,6 +68,17 @@ export class World {
 const near = (p: Point, a: Point, b: Point) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) }
 const sheepAt = () => { const b = new Batch(); sheep(b, {}, 1.25); return b }
 
+/** What waits in the yard, on the side by the jetty: parcels, or presents at Christmas. */
+function stacks(present: boolean) {
+  const b = new Batch()
+  for (let i = 0; i < 13; i++) {
+    const c = JETTIES[1 + i % 5].colour, tape = present ? WHITE : c
+    b.offset = { x: 197 + i % 5 * 1.8 + (i > 8 ? 14 : 0), y: 1.6, z: 260.5 + Math.floor(i / 5) * 1.7, ry: i * 0.4 }
+    b.box(present ? c : 0xc79a62, 1.3, 1.1, 1.3).box(tape, 1.32, 1.12, 0.36).box(tape, 0.36, 1.12, 1.32)
+    if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.24, { x: s * 0.2, y: 1.2, sx: 1.3, sy: 0.7 })
+  }
+  return b
+}
 /** The sorting office: red roof, a yard full of parcels, and the biggest pillar box in the islands. */
 function office(kit: Kit) {
   const y = 1.5, at = { x: 208, z: 268 }, b = kit.solid.put(at, 0, y), c = kit.clean.put(at, 0, y), g = kit.glass.put(at, 0, y)
@@ -74,8 +86,6 @@ function office(kit: Kit) {
   c.box(RED, 13, 1.5, 0.3, { y: 5.8, z: 6.2, rx: -0.3 })
   for (const x of [-7, -4.4, 4.4, 7]) { b.box(WHITE, 1.8, 1.7, 0.14, { x, y: 1.6, z: 5.7 }); g.box(0x5f8494, 1.5, 1.4, 0.2, { x, y: 1.75, z: 5.7 }) }
   b.box(0x7c1f1a, 2.6, 3, 0.2, { y: 0, z: 6.12 })
-  // The yard, on the side by the jetty.
-  for (let i = 0; i < 13; i++) { const x = -11 + i % 5 * 1.8 + (i > 8 ? 14 : 0), z = -7.5 + Math.floor(i / 5) * 1.7; kit.clean.put({ x: at.x + x, z: at.z + z }, i * 0.4, y + 0.1).box(0xc79a62, 1.3, 1.1, 1.3).box(JETTIES[1 + i % 5].colour, 1.32, 1.12, 0.36).box(JETTIES[1 + i % 5].colour, 0.36, 1.12, 1.32) }
   const p = kit.clean.put(STAMPS, 0, y)
   p.cylinder(DARK, 1.5, 0.6, {}, 18).cylinder(RED, 1.35, 5, { y: 0.6 }, 18).cylinder(shade(RED, 0.8), 1.6, 0.4, { y: 5.6 }, 18).cylinder(RED, 1.6, 0.6, { y: 6 }, 18, 0.7).box(DARK, 1.5, 0.3, 0.3, { y: 4.5, z: 1.25 }).box(CREAM, 0.9, 1.1, 0.2, { y: 2.8, z: 1.28 })
 }

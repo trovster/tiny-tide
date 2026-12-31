@@ -69,6 +69,8 @@ export class Game {
   private muted = store.muted
   private bot?: Bot
   private index = 0
+  /** Whether the parcels are presents. On the title screen it follows the shift that's picked. */
+  private christmas = false
   private shown = 0
   private accumulator = 0
   private last = 0
@@ -118,10 +120,14 @@ export class Game {
   private look(dt: number, snap = false) { this.view.update(this.boat.position, this.round.boat, dt, this.aside, snap) }
   private get aside() { return this.mode === 'title' ? this.canvas.clientWidth > this.canvas.clientHeight ? 0.2 : 0.0001 : 0 }
   private wake() { try { this.sound ??= new Sound(this.muted); this.sound.setActive(true) } catch { /* sound is optional */ } }
-  private mood(i: number) { const { id } = SHIFTS[i], m = this.light.set(MOOD[id]); this.world?.mood(m, id === 'christmas'); paintMood(m.glow); this.lamp.visible = m.glow > 0.3 }
+  private mood(i: number) {
+    const { id } = SHIFTS[i], m = this.light.set(MOOD[id]), christmas = id === 'christmas'
+    this.world?.mood(m, christmas); paintMood(m.glow); this.lamp.visible = m.glow > 0.3
+    if (christmas !== this.christmas) { this.christmas = christmas; this.cargo.userData.key = ''; this.afloat.forEach(m => m.removeFromParent()); this.afloat.clear() } // show() wraps them all again
+  }
   private load(round: Round) {
     this.round = round
-    this.world?.dispose(); this.world = new World(round.land, round.sea, round.def.id === 'christmas')
+    this.world?.dispose(); this.world = new World(round.land, round.sea)
     this.movers.forEach(m => m.removeFromParent()); this.movers = round.traffic.movers.map(m => model(LOOKS[m.kind](m.colour)))
     this.scene.add(this.world.root, ...this.movers)
     this.flights.forEach(f => f.mesh.removeFromParent()); this.flights = []; this.afloat.forEach(m => m.removeFromParent()); this.afloat.clear(); this.view.look = undefined
@@ -157,7 +163,7 @@ export class Game {
 
   private slot(i: number) { const { x, y, z } = slot(i, this.round.tower.lean); return this.boat.localToWorld(new Vector3(x, y, z)) }
   private fly(item: Parcel, from: Vector3, to: () => Vector3, length: number, height: number, done: () => void, spin = 0) {
-    const mesh = parcel(item, this.round.def.id === 'christmas'); mesh.position.copy(from); this.scene.add(mesh); this.flights.push({ mesh, from, to, age: 0, length, height, spin, done })
+    const mesh = parcel(item, this.christmas); mesh.position.copy(from); this.scene.add(mesh); this.flights.push({ mesh, from, to, age: 0, length, height, spin, done })
   }
   private react(e: RoundEvent) {
     const { x, z } = e.at, s = this.round, n = s.onboard, quiet = this.mode === 'title', near = Math.max(0, 1 - far(e.at, s.boat) / 80)
@@ -240,12 +246,12 @@ export class Game {
     s.traffic.movers.forEach((m, i) => { const g = this.movers[i], l = KINDS[m.kind].length * 0.4, f = { x: Math.sin(m.yaw) * l, z: Math.cos(m.yaw) * l }, a = sea.height(m.x + f.x, m.z + f.z, m.wake), b = sea.height(m.x - f.x, m.z - f.z, m.wake); g.position.set(m.x, (a + b) / 2, m.z); g.rotation.set(-Math.atan2(a - b, l * 2) - (m.kind === 'speedboat' ? 0.07 : 0), m.yaw, Math.sin(sea.time * 1.2 + i) * 0.05) })
     // Cargo.
     const key = s.stack.slice(0, this.shown).map(p => `${p.to}${p.look}`).join()
-    if (this.cargo.userData.key !== key) { this.cargo.userData.key = key; this.cargo.clear(); s.stack.slice(0, this.shown).forEach(p => this.cargo.add(parcel(p, s.def.id === 'christmas'))) }
+    if (this.cargo.userData.key !== key) { this.cargo.userData.key = key; this.cargo.clear(); s.stack.slice(0, this.shown).forEach(p => this.cargo.add(parcel(p, this.christmas))) }
     this.cargo.children.forEach((m, i) => { const p = slot(i, s.tower.lean); m.position.set(p.x, p.y, p.z); m.rotation.z = p.tilt; m.rotation.y = (i % 3 - 1) * 0.06 })
     for (const [id, m] of this.afloat) if (!s.dropped.some(b => b.id === id)) { m.removeFromParent(); this.afloat.delete(id) }
     for (const b of s.dropped) {
       let m = this.afloat.get(b.id)
-      if (!m) { this.afloat.set(b.id, m = parcel(b.item, s.def.id === 'christmas')); this.scene.add(m) }
+      if (!m) { this.afloat.set(b.id, m = parcel(b.item, this.christmas)); this.scene.add(m) }
       m.visible = b.age > LAND; m.position.set(b.x, sea.height(b.x, b.z) - 0.35, b.z); m.rotation.set(Math.sin(sea.time * 1.4 + b.id) * 0.16, b.id * 1.3 + sea.time * 0.2, Math.sin(sea.time * 1.1 + b.id) * 0.2)
     }
     // The sheep, on its raft or beside it.
