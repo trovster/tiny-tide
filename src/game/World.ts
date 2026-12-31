@@ -68,14 +68,20 @@ export class World {
 const near = (p: Point, a: Point, b: Point) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) }
 const sheepAt = () => { const b = new Batch(); sheep(b, {}, 1.25); return b }
 
+/** A present, the same as in Tiny Tarmac: green paper, two thin red bands, and a bow across them. */
+export function gift(b: Batch, w: number, h: number, { x = 0, y = 0, z = 0 } = {}) {
+  const t = w * 0.12, k = w * Math.SQRT1_2, ry = Math.PI / 4, dark = shade(RED, 0.8)
+  b.box(0x14713c, w, h, w, { x, y, z }).box(0xc22a22, t, h + 0.03, w + 0.03, { x, y, z }).box(0xc22a22, w + 0.03, h + 0.025, t, { x, y, z })
+  for (const s of [-1, 1]) b.cone(RED, w * 0.17, w * 0.36, { x: x + s * k * 0.36, y: y + h + w * 0.07, z: z - s * k * 0.36, rz: s * Math.PI / 2, ry, sx: 0.5 }, 7).box(dark, w * 0.09, 0.05, w * 0.34, { x: x + k * (0.18 + s * 0.1), y: y + h, z: z + k * (0.18 - s * 0.1), ry: ry + s * 0.5 })
+  b.blob(dark, w * 0.08, { x, y: y + h + w * 0.08, z })
+}
 /** What waits in the yard, on the side by the jetty: parcels, or presents at Christmas. */
 function stacks(present: boolean) {
   const b = new Batch()
   for (let i = 0; i < 13; i++) {
-    const c = JETTIES[1 + i % 5].colour, tape = present ? WHITE : c
+    const c = JETTIES[1 + i % 5].colour
     b.offset = { x: 197 + i % 5 * 1.8 + (i > 8 ? 14 : 0), y: 1.6, z: 260.5 + Math.floor(i / 5) * 1.7, ry: i * 0.4 }
-    b.box(present ? c : 0xc79a62, 1.3, 1.1, 1.3).box(tape, 1.32, 1.12, 0.36).box(tape, 0.36, 1.12, 1.32)
-    if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.24, { x: s * 0.2, y: 1.2, sx: 1.3, sy: 0.7 })
+    if (present) gift(b, 1.3, 1.1); else b.box(0xc79a62, 1.3, 1.1, 1.3).box(c, 1.32, 1.12, 0.36).box(c, 0.36, 1.12, 1.32)
   }
   return b
 }

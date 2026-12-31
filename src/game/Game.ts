@@ -18,7 +18,7 @@ import { bow, CAPACITY, cleat, FERRY, LAND, Round, SHIFTS, starsFor } from './Ro
 import type { Parcel, RoundEvent, ShiftId } from './Round'
 import { KINDS } from './Traffic'
 import type { Kind } from './Traffic'
-import { World } from './World'
+import { gift, World } from './World'
 
 const STEP = 1 / 120, FOAM = 0xeaf7fa, SIZE = 1.6 // metres across a parcel
 const MOOD: Record<ShiftId, MoodName> = { first: 'morning', ferry: 'noon', sheep: 'sunset', night: 'night', christmas: 'snow' }
@@ -31,8 +31,7 @@ interface Flight { mesh: Mesh; from: Vector3; to: () => Vector3; age: number; le
 /** A parcel tied up in the colour of the jetty it's for, or a present at Christmas. */
 function parcel({ to, look }: Parcel, present: boolean) {
   const c = JETTIES[to].colour, b = new Batch(), h = [1, 0.86, 1.08, 0.92, 1][look] * SIZE * 0.92, w = SIZE * [1, 1.06, 0.96, 1, 1.04][look]
-  b.box(present ? c : 0xc99a60, w, h, w).box(present ? WHITE : c, w * 1.02, h * 1.012, w * 0.38).box(present ? WHITE : c, w * 0.38, h * 1.012, w * 1.02)
-  if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.24, { x: s * 0.2, y: h + 0.1, sx: 1.3, sy: 0.7 }); else b.box(0xfff6e4, w * 0.3, 0.03, w * 0.22, { x: w * 0.3, y: h, z: w * 0.32 })
+  if (present) gift(b, w, h); else b.box(0xc99a60, w, h, w).box(c, w * 1.02, h * 1.012, w * 0.38).box(c, w * 0.38, h * 1.012, w * 1.02).box(0xfff6e4, w * 0.3, 0.03, w * 0.22, { x: w * 0.3, y: h, z: w * 0.32 })
   return solid(b)
 }
 /** Where each parcel stands on the deck, leaning: like the logo, two, two and one on the top. */
